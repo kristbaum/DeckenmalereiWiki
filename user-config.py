@@ -8,10 +8,10 @@ register_families_folder("families")
 family = "deckenmalerei"
 mylang = "deckenmalerei"
 
-usernames["deckenmalerei"]["deckenmalerei"] = "Admin"
+usernames["deckenmalerei"]["deckenmalerei"] = "CbDDBot"  # noqa: F821 -- injected by pywikibot's config loader  # ty: ignore[unresolved-reference]
 password_file = "user-password.cfg"
 
 # Be a well-behaved bot against the production wiki: throttle writes and respect
 # server replication lag (pywikibot backs off automatically when maxlag is hit).
-put_throttle = 0
-maxlag = 1000
+put_throttle = 1
+maxlag = 100

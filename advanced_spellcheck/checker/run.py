@@ -8,12 +8,7 @@ from datetime import datetime, timezone
 
 from checker.chunking import Chunk, chunk_article, estimate_tokens
 from checker.client import OpenRouterClient, fetch_prices, parse_findings, read_api_key
-from checker.config import (
-    DEFAULT_MODELS,
-    ENV_FILE,
-    GLOSSARY_PROMPT_LIMIT,
-    PROGRESS_DIR,
-)
+from checker.config import DEFAULT_MODELS, ENV_FILE, PROGRESS_DIR
 from checker.corpus import Article
 from checker.glossary import load_glossary
 from checker.output import FindingSink, ProgressLog, model_slug, output_file
@@ -21,22 +16,38 @@ from checker.prompts import SYSTEM_PROMPTS, build_user_prompt
 from checker.validation import _loose, find_context, validate_finding
 
 
-def report_estimate(chunks: list[Chunk], model: str, system: str, glossary: list[str]) -> None:
-    overhead = estimate_tokens(system) + estimate_tokens(", ".join(glossary[:GLOSSARY_PROMPT_LIMIT]))
-    prompt_tokens = sum(chunk.tokens + overhead for chunk in chunks)
+def report_estimate(
+    chunks: list[Chunk],
+    model: str,
+    system: str,
+    glossary: list[str],
+    reasoning: str | None = None,
+) -> tuple[int, float]:
+    """Print what the run will send and roughly what it will cost.
+
+    The prompts are built for real rather than approximated: only the glossary
+    terms occurring in a chunk are sent, so assuming the whole glossary would
+    overstate a full run by more than a third.
+    """
+    prompt_tokens = 0
+    for chunk in chunks:
+        prompt_tokens += estimate_tokens(system) + estimate_tokens(
+            build_user_prompt(chunk, glossary)
+        )
     price_in, price_out = fetch_prices(model)
-    # Output is a rough guess: findings are short, reasoning models are not.
-    assumed_out = prompt_tokens * (0.5 if "oss" in model or "thinking" in model else 0.08)
+    # Measured on the pilot runs: answering costs about 9% of the prompt in
+    # tokens, but a model that reasons costs far more than it reads - Gemma 4
+    # at medium effort returned 13.4k tokens on an 8.8k prompt. Reasoning is
+    # what drives this bill, not the corpus.
+    thinks = bool(reasoning) or "oss" in model or "thinking" in model
+    ratio = 1.5 if thinks else 0.09
+    assumed_out = prompt_tokens * ratio
     cost = prompt_tokens / 1e6 * price_in + assumed_out / 1e6 * price_out
     print(f"  requests:      {len(chunks)}")
     print(f"  prompt tokens: ~{prompt_tokens:,}")
     print(f"  price:         ${price_in:.3f} / ${price_out:.3f} per M tokens")
     print(f"  estimated:     ~${cost:.2f}")
-
-
-# --------------------------------------------------------------------------
-# Run
-# --------------------------------------------------------------------------
+    return prompt_tokens, cost
 
 
 def process_article(
@@ -100,10 +111,18 @@ def run_task(task: str, args: argparse.Namespace, articles: list[Article]) -> No
 
     print(f"\n=== {task} pass ===")
     print(f"  model:    {model}")
-    print(f"  glossary: {len(glossary)} term(s)" if glossary else "  glossary: none (run --build-glossary)")
+    print(
+        f"  glossary: {len(glossary)} term(s)"
+        if glossary
+        else "  glossary: none (run --build-glossary)"
+    )
 
     label = getattr(args, "label", "") or ""
-    suffix = f"-test-{model_slug(model)}{'-' + model_slug(label) if label else ''}" if args.test else ""
+    suffix = (
+        f"-test-{model_slug(model)}{'-' + model_slug(label) if label else ''}"
+        if args.test
+        else ""
+    )
     progress = ProgressLog(PROGRESS_DIR / f"{task}{suffix}.txt")
     pending = [a for a in articles if a.id not in progress.done]
     skipped = len(articles) - len(pending)
@@ -113,7 +132,7 @@ def run_task(task: str, args: argparse.Namespace, articles: list[Article]) -> No
     work = [(article, chunk_article(article, budget)) for article in pending]
     all_chunks = [chunk for _, chunks in work for chunk in chunks]
     print(f"  articles: {len(pending)}")
-    report_estimate(all_chunks, model, system, glossary)
+    report_estimate(all_chunks, model, system, glossary, reasoning)
 
     if args.dry_run:
         print("  dry run - no requests sent")
@@ -174,11 +193,18 @@ def run_task(task: str, args: argparse.Namespace, articles: list[Article]) -> No
 
     price_in, price_out = fetch_prices(model)
     spent = (
-        client.prompt_tokens / 1e6 * price_in + client.completion_tokens / 1e6 * price_out
+        client.prompt_tokens / 1e6 * price_in
+        + client.completion_tokens / 1e6 * price_out
     )
-    print(f"\n  {new_total} new finding(s), {duplicate_total} duplicate(s), {failed} failure(s)")
+    print(
+        f"\n  {new_total} new finding(s), {duplicate_total} duplicate(s), {failed} failure(s)"
+    )
     if rejected_total:
-        detail = ", ".join(f"{count}× {reason}" for reason, count in rejected_total.most_common())
+        detail = ", ".join(
+            f"{count}× {reason}" for reason, count in rejected_total.most_common()
+        )
         print(f"  {sum(rejected_total.values())} rejected by validation: {detail}")
-    print(f"  tokens: {client.prompt_tokens:,} in / {client.completion_tokens:,} out (~${spent:.2f})")
+    print(
+        f"  tokens: {client.prompt_tokens:,} in / {client.completion_tokens:,} out (~${spent:.2f})"
+    )
     print(f"  wrote {destination}")

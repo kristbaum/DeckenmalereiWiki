@@ -20,7 +20,9 @@ _STRAIGHT_QUOTE_RE = re.compile(r"\"[^\"\n]{1,2000}?\"", re.DOTALL)
 _URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 # Boilerplate publication note; everything after it is a bibliographic citation
 # with punctuation conventions of its own, not prose the editors wrote.
-_PUBLICATION_NOTE_RE = re.compile(r"Bereits publiziert in\s*:?.*", re.DOTALL | re.IGNORECASE)
+_PUBLICATION_NOTE_RE = re.compile(
+    r"Bereits publiziert in\s*:?.*", re.DOTALL | re.IGNORECASE
+)
 _BIBLIOGRAPHY_HEADING_RE = re.compile(
     r"^(literatur|quellen|bibliogra|nachweis|abbildungsnachweis)", re.IGNORECASE
 )
@@ -125,7 +127,8 @@ def load_articles(loader: DataLoader) -> list[Article]:
     articles = []
     for entity in loader.get_text_entities():
         article = Article(
-            id=entity["ID"], title=entity.get("appellation") or f"Ohne Titel {entity['ID']}"
+            id=entity["ID"],
+            title=entity.get("appellation") or f"Ohne Titel {entity['ID']}",
         )
         short_text = prepare_section_text(entity.get("shortText") or "", entity["ID"])
         if short_text:
@@ -143,18 +146,28 @@ def load_articles(loader: DataLoader) -> list[Article]:
 
 
 def select_articles(
-    articles: list[Article], *, test: bool, test_size: int, seed: int, limit: int | None
+    articles: list[Article],
+    *,
+    test: bool,
+    test_size: int,
+    seed: int,
+    limit: int | None,
+    min_sections: int = 1,
 ) -> list[Article]:
     """Pick the articles to process.
 
     ``--test`` draws a seeded random sample, so a test run is representative of
     the corpus and identical across models - which is the point of a pilot:
     running two candidate models over the same articles and comparing findings
-    by hand.
+    by hand. *min_sections* keeps trivially short articles out of that sample.
     """
     if test:
+        # 477 of 1366 articles are an intro and nothing else. Sampling those for
+        # the complex pass measures the sample, not the model: there is no
+        # second section for a contradiction to sit in.
+        pool = [a for a in articles if len(a.sections) >= min_sections] or articles
         rng = random.Random(seed)
-        return rng.sample(articles, min(test_size, len(articles)))
+        return rng.sample(pool, min(test_size, len(pool)))
     if limit:
         return articles[:limit]
     return articles

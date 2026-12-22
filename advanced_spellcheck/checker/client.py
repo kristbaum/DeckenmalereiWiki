@@ -73,7 +73,9 @@ class OpenRouterClient:
         self.completion_tokens = 0
         self._lock = threading.Lock()
 
-    def complete(self, system: str, user: str, *, max_tokens: int, reasoning: str | None) -> str:
+    def complete(
+        self, system: str, user: str, *, max_tokens: int, reasoning: str | None
+    ) -> str:
         payload: dict = {
             "model": self.model,
             "messages": [
@@ -134,7 +136,9 @@ class OpenRouterClient:
                 continue
             raise OpenRouterError(last_error)
 
-        raise OpenRouterError(f"giving up after {self.max_retries} attempts - {last_error}")
+        raise OpenRouterError(
+            f"giving up after {self.max_retries} attempts - {last_error}"
+        )
 
     def _echo(self, user: str, data: dict) -> None:
         """Print the prompt and the untouched answer, for judging a pilot."""

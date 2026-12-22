@@ -1,6 +1,5 @@
 """Paths, models and constants shared across the checker."""
 
-
 from checker import REPO_ROOT
 
 HERE = REPO_ROOT / "advanced_spellcheck"
@@ -16,13 +15,17 @@ ENV_FILE = REPO_ROOT / ".env"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
 
+# Chosen by pilot, not by reputation: see advanced_spellcheck/README.md. Gemma 4
+# had both the best recall and the best precision on the German prose here, at
+# the same price as the alternatives.
 DEFAULT_MODELS = {
-    "simple": "mistralai/mistral-small-3.2-24b-instruct",
-    "complex": "openai/gpt-oss-120b",
+    "simple": "google/gemma-4-31b-it",
+    "complex": "google/gemma-4-31b-it",
 }
 # USD per million tokens (prompt, completion). Only a fallback for the cost
 # estimate - the real numbers are fetched live from OpenRouter when possible.
 FALLBACK_PRICES = {
+    "google/gemma-4-31b-it": (0.09, 0.34),
     "mistralai/mistral-small-3.2-24b-instruct": (0.094, 0.25),
     "openai/gpt-oss-120b": (0.15, 0.60),
 }

@@ -29,7 +29,9 @@ def load_dictionary(path: Path | None) -> set[str] | None:
         if candidate and candidate.exists():
             words = {
                 line.strip()
-                for line in candidate.read_text(encoding="utf-8", errors="ignore").splitlines()
+                for line in candidate.read_text(
+                    encoding="utf-8", errors="ignore"
+                ).splitlines()
                 if line.strip()
             }
             print(f"  dictionary: {candidate} ({len(words):,} words)")
@@ -88,4 +90,6 @@ def build_glossary(
     GLOSSARY_FILE.write_text("\n".join(header + terms) + "\n", encoding="utf-8")
     print(f"Wrote {len(terms)} term(s) to {GLOSSARY_FILE}")
     if not dictionary:
-        print("  no German wordlist found - the list is frequency-only and needs pruning")
+        print(
+            "  no German wordlist found - the list is frequency-only and needs pruning"
+        )

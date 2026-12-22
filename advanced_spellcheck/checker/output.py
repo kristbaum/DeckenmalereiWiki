@@ -106,7 +106,8 @@ class FindingSink:
                 if not key:
                     continue
                 extra: list[str] = [
-                    str(url) for url in (record.get("Weitere Fundstellen") or "").split()
+                    str(url)
+                    for url in (record.get("Weitere Fundstellen") or "").split()
                 ]
                 self.rows[key] = Row(
                     hash=key,
@@ -119,7 +120,9 @@ class FindingSink:
                     extra_urls=extra,
                 )
         if self.rows:
-            print(f"  resuming: {len(self.rows)} finding(s) already in {self.path.name}")
+            print(
+                f"  resuming: {len(self.rows)} finding(s) already in {self.path.name}"
+            )
 
     def _write_header(self) -> None:
         with open(self.path, "w", encoding="utf-8", newline="") as handle:
@@ -151,7 +154,9 @@ class FindingSink:
             )
             self.rows[key] = row
             with open(self.path, "a", encoding="utf-8", newline="") as handle:
-                csv.DictWriter(handle, fieldnames=CSV_COLUMNS).writerow(row.to_csv(self.today))
+                csv.DictWriter(handle, fieldnames=CSV_COLUMNS).writerow(
+                    row.to_csv(self.today)
+                )
             return True
 
     def finalize(self) -> None:
@@ -180,7 +185,8 @@ class ProgressLog:
         self.lock = threading.Lock()
         if self.path.exists():
             self.done = {
-                line.strip() for line in self.path.read_text(encoding="utf-8").splitlines()
+                line.strip()
+                for line in self.path.read_text(encoding="utf-8").splitlines()
             }
 
     def mark(self, article_id: str) -> None:

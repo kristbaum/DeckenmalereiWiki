@@ -10,10 +10,10 @@ from pywikibot import family
 
 class Family(family.SingleSiteFamily):
     name = "deckenmalerei"
-    domain = "localhost:8080"
+    domain = "deckenmalerei-lab.badw.de"
 
     def protocol(self, code):
-        return "http"
+        return "https"
 
     def scriptpath(self, code):
         # MediaWiki scripts (api.php / index.php) are served from the root.

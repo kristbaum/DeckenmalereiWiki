@@ -11,9 +11,13 @@ ENV/
 *.egg-info/
 
 # Output
+advanced_spellcheck/.progress/
+advanced_spellcheck/*_test*.csv
 output/
 output_jats/
 downloads/
+deletable_images.txt
+deletable_images.csv
 
 # IDE
 .vscode/
@@ -34,3 +38,5 @@ apicache*/
 throttle.ctrl
 pywikibot.lwp
 *.lwp
+# Secrets
+.env

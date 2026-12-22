@@ -46,6 +46,16 @@ def validate_finding(finding: dict, haystack: str) -> str | None:
         return "Zitat nicht im Text"
     if _URL_RE.search(zitat):
         return "URL"
+    if "[zitat]" in zitat.lower() or "[zitat]" in vorschlag.lower():
+        # Masking a historical quotation leaves a gap that reads like a broken
+        # sentence ("zur [ZITAT] erfasst"). The complex pass reports the gap;
+        # the underlying text is fine.
+        return "Zitatplatzhalter"
+    if _collapse(zitat).rstrip(".!?:;,") == _collapse(vorschlag).rstrip(".!?:;,"):
+        # Sections are split on block elements, so captions, dates and list
+        # items legitimately end without a full stop. Models report every one
+        # of them; the difference is never worth an editor's time.
+        return "nur Schlusszeichen"
     return None
 
 

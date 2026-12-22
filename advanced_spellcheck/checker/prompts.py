@@ -32,6 +32,9 @@ Feste Regeln:
   sich von "zitat" unterscheiden. Ist beides gleich, gibt es keinen Fehler -
   dann melde nichts.
 - Melde nichts zu URLs, Dateinamen oder Literaturangaben.
+- Jeder Abschnitt ist in Zeilen zerlegt. Eine Zeile ohne Punkt am Ende ist
+  eine Bildunterschrift, eine Datumsangabe oder ein Listeneintrag - KEIN
+  Fehler. Melde niemals ein fehlendes Satzzeichen am Zeilenende.
 - Halte "zitat" so kurz wie möglich. Beispiel: Steht im Text "kann einen
   Krebs erkenne, der", dann lautet der Fund
   {"zitat": "erkenne", "vorschlag": "erkennt", ...} - nicht der ganze Satz.
