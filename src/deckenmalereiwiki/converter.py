@@ -50,13 +50,13 @@ class HtmlConverter:
 
         # Lists
         text = re.sub(
-            r"<ul>(.*?)</ul>",
+            r"<ul\b[^>]*>(.*?)</ul>",
             lambda m: self._convert_list(m.group(1), "*"),
             text,
             flags=re.DOTALL,
         )
         text = re.sub(
-            r"<ol>(.*?)</ol>",
+            r"<ol\b[^>]*>(.*?)</ol>",
             lambda m: self._convert_list(m.group(1), "#"),
             text,
             flags=re.DOTALL,
@@ -78,8 +78,9 @@ class HtmlConverter:
     @staticmethod
     def _convert_list(list_content: str, marker: str) -> str:
         """Convert HTML list items to MediaWiki format."""
-        items = re.findall(r"<li>(.*?)</li>", list_content, flags=re.DOTALL)
-        return "\n".join(f"{marker} {item.strip()}" for item in items) + "\n\n"
+        items = re.findall(r"<li\b[^>]*>(.*?)</li>", list_content, flags=re.DOTALL)
+        lines = (f"{marker} {' '.join(item.split())}" for item in items)
+        return "\n\n" + "\n".join(lines) + "\n\n"
 
 
 # Convenience alias for standalone use

@@ -102,6 +102,76 @@ class ArticleGenerator:
         return "\n".join(lines)
 
     # ------------------------------------------------------------------
+    # Cleanup planning
+    # ------------------------------------------------------------------
+
+    def deletable_uploaded_images(
+        self, max_articles: int | None = None
+    ) -> list[dict[str, str]]:
+        """List uploaded files that ``{{ExternesBild}}`` has made redundant.
+
+        With :attr:`replace_non_cc_images` enabled, ``parse`` renders non-CC
+        images as ``{{ExternesBild}}`` links instead of ``[[File:...]]`` embeds,
+        so the binaries previously uploaded for them are no longer referenced by
+        any article and can be deleted from the wiki to reclaim disk space.
+
+        Uses the same :meth:`_use_externes_bild` decision the article body does,
+        so the list cannot drift from what ``parse --replace-non-cc-images``
+        actually emits. Two classes are deliberately excluded:
+
+        * source-link-only providers (see
+          :data:`~deckenmalereiwiki.image_providers.EXTERNAL_PROVIDERS`), which
+          were never uploaded, so there is nothing on the wiki to delete;
+        * any filename still embedded by *some* article, in case two resources
+          resolve to the same ``File:`` name under different licenses.
+
+        Returns:
+            One entry per distinct filename, sorted by filename, each carrying
+            ``filename``, ``entity_id``, ``resource_id``, ``provider`` and
+            ``license``.
+        """
+        if not self.replace_non_cc_images:
+            raise ValueError(
+                "deletable_uploaded_images() needs a generator built with "
+                "replace_non_cc_images=True; without it no uploaded image is "
+                "replaced by {{ExternesBild}} and the result is always empty."
+            )
+
+        text_entities = self.loader.get_text_entities()
+        if max_articles:
+            text_entities = text_entities[:max_articles]
+
+        candidates: dict[str, dict[str, str]] = {}
+        still_embedded: set[str] = set()
+
+        for entity in text_entities:
+            for name_entity_id, resource in self.loader.get_entity_image_resources(
+                entity["ID"]
+            ):
+                if not self._use_externes_bild(resource):
+                    still_embedded.add(self._image_filename(name_entity_id, resource))
+                    continue
+                if self._is_external_resource(resource):
+                    continue
+                filename = self._image_filename(name_entity_id, resource)
+                candidates.setdefault(
+                    filename,
+                    {
+                        "filename": filename,
+                        "entity_id": name_entity_id,
+                        "resource_id": resource["ID"],
+                        "provider": resource.get("resProvider", ""),
+                        "license": resource.get("resLicense", ""),
+                    },
+                )
+
+        return [
+            candidates[name]
+            for name in sorted(candidates)
+            if name not in still_embedded
+        ]
+
+    # ------------------------------------------------------------------
     # Article
     # ------------------------------------------------------------------
 

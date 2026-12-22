@@ -3,16 +3,33 @@ Citation parsing and reference replacement for MediaWiki output.
 """
 
 import re
+from collections.abc import Callable
 
 # Some texts wrap the [x] markers in footnote anchors instead of writing the
 # bracket directly. Definitions point at "#_ftnref<n>" and inline references at
 # "#_ftn<n>", e.g.
 #   <a href="http://.../edit/<id>#_ftnref1">[1]</a>Citation text
 #   <a href="http://.../edit/<id>#_ftn1">[1]</a>
-# Normalising these anchors back to a bare "[n]" lets the same parsing logic
-# handle both styles.
+# Since the 2026_12 dump most texts use page-local anchors instead, again with
+# definitions pointing at the "ref" anchor:
+#   <a href="#cbdd-fnref-<part-id>-1" id="cbdd-fn-<part-id>-1">[1]</a>Citation text
+#   <a href="#cbdd-fn-<part-id>-1" id="cbdd-fnref-<part-id>-1">[1]</a>
+# Some anchor ids carry a "_2" suffix ("...-1_2"), some anchors lost their
+# attributes ("<a>[1]</a>"), and a few split the brackets across the tag
+# ("<a ...>[7</a>]", "[<a ...>1]</a>"). Stray brackets next to an anchor are
+# absorbed into the marker. Normalising these anchors back to a bare "[n]" lets
+# the same parsing logic handle all styles.
+_FOOTNOTE_HREF = r'href="[^"]*#(?:_ftn(?:ref)?\d+|cbdd-fn(?:ref)?-[^"]*)"'
 _FOOTNOTE_ANCHOR_PATTERN = re.compile(
-    r'<a\b[^>]*?href="[^"]*#_ftn(?:ref)?\d+"[^>]*>\s*\[\s*(\d+)\s*\]\s*</a>',
+    rf"\[?<a\b[^>]*?{_FOOTNOTE_HREF}[^>]*>\s*\[?\s*(\d+)\s*\]?\s*</a>\]?"
+    r"|<a>\s*\[\s*(\d+)\s*\]\s*</a>",
+    flags=re.IGNORECASE,
+)
+# Footnote anchors holding nothing but a bracket, left over from a marker that
+# the editor split across anchors ("<a ...>[</a><a ...>3]</a>", "[1<a ...>]</a>",
+# "<a ...>[</a>1]"). Unwrapping them to the bare bracket rejoins the marker.
+_BRACKET_ONLY_ANCHOR_PATTERN = re.compile(
+    rf"<a\b(?:[^>]*?{_FOOTNOTE_HREF}[^>]*)?>\s*([\[\]])\s*</a>",
     flags=re.IGNORECASE,
 )
 
@@ -31,7 +48,8 @@ _EMPTY_HEADING_PATTERN = re.compile(r"<h[1-6][^>]*>\s*</h[1-6]>", re.IGNORECASE)
 
 def _normalize_footnote_anchors(text: str) -> str:
     """Replace anchored/formatted footnote markers with bare "[n]" brackets."""
-    text = _FOOTNOTE_ANCHOR_PATTERN.sub(r"[\1]", text)
+    text = _BRACKET_ONLY_ANCHOR_PATTERN.sub(r"\1", text)
+    text = _FOOTNOTE_ANCHOR_PATTERN.sub(lambda m: f"[{m.group(1) or m.group(2)}]", text)
     text = _FORMATTED_MARKER_PATTERN.sub(r"[\2]\3", text)
     return _EMPTY_HEADING_PATTERN.sub("", text)
 
@@ -197,3 +215,36 @@ def build_ref_name_mapping(
         ref_name_mapping[ref_name] = ref_name
         canonical_citations[ref_name] = citation_text
     return ref_name_mapping, canonical_citations
+
+
+# Internal cross-reference from one footnote to another, e.g. "Wie Anm. 1." or
+# "Beschreibung von 1614 (wie Anm. 4)". Only the "wie/vgl./siehe" forms count:
+# a bare "Anm. 27" usually cites a note *in a referenced book*
+# ("Isphording, Göz, 1997, S. 58, Anmerkung 314").
+_INTERNAL_NOTE_REF_PATTERN = re.compile(
+    r"\b(?P<lead>(?:wie|vgl\.|siehe)\s+(?:Anm\.|Anmerkung|Fn\.|Fußnote)\s*)(?P<num>\d+)\b",
+    flags=re.IGNORECASE,
+)
+
+
+def rewrite_internal_note_refs(
+    citation_text: str, own_number: int, replace: Callable[[int], str | None]
+) -> str:
+    """Rewrite "wie Anm. N" cross-references inside a footnote.
+
+    The source numbers footnotes per TEXT_PART, while the output renumbers them
+    across the article, so *N* must be translated. *replace* receives the
+    source number and returns the new markup for it, or ``None`` to keep the
+    text unchanged. Only references to an *earlier* note are considered; a
+    reference to the note itself or a later one is an editorial leftover (e.g.
+    from a print version) and is left as is.
+    """
+
+    def repl(match: re.Match) -> str:
+        number = int(match.group("num"))
+        if number >= own_number:
+            return match.group(0)
+        new = replace(number)
+        return match.group(0) if new is None else match.group("lead") + new
+
+    return _INTERNAL_NOTE_REF_PATTERN.sub(repl, citation_text)

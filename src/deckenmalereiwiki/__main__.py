@@ -1,6 +1,8 @@
 """CLI entry point: python -m deckenmalereiwiki [parse|import]"""
 
+import csv
 import sys
+from collections import Counter
 from pathlib import Path
 
 from deckenmalereiwiki.generator import ArticleGenerator, title_to_filename
@@ -22,6 +24,43 @@ def parse_command(replace_non_cc_images: bool = False):
     generator = ArticleGenerator(loader, replace_non_cc_images=replace_non_cc_images)
     generator.save_articles_to_files()
     print("\nDone!")
+
+
+def list_deletable_images_command(output_file: str = "deletable_images.txt"):
+    """Write the list of wiki files made redundant by ``{{ExternesBild}}``.
+
+    Runs the same parse-time policy as ``parse --replace-non-cc-images``: every
+    non-CC image is rendered as an ``{{ExternesBild}}`` link, so the file
+    previously uploaded for it is unreferenced and can be deleted from the wiki
+    to reclaim disk space. Writes one ``File:`` name per line to *output_file*
+    (consumed by ``delete_wiki_images.py``) plus a ``.csv`` sidecar with the
+    provider/license behind each decision.
+    """
+    loader = DataLoader()
+    loader.load_data()
+    generator = ArticleGenerator(loader, replace_non_cc_images=True)
+
+    print("\n=== Collecting images replaced by {{ExternesBild}} ===")
+    entries = generator.deletable_uploaded_images()
+
+    out = Path(output_file)
+    out.write_text("".join(f"{e['filename']}\n" for e in entries), encoding="utf-8")
+
+    csv_path = out.with_suffix(".csv")
+    with open(csv_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(
+            f,
+            fieldnames=["filename", "entity_id", "resource_id", "provider", "license"],
+        )
+        writer.writeheader()
+        writer.writerows(entries)
+
+    print(f"\n{len(entries)} file(s) can be deleted from the wiki.")
+    by_license = Counter(e["license"] or "(none)" for e in entries)
+    for license_value, count in by_license.most_common(10):
+        print(f"  {count:>6}  {license_value}")
+    print(f"\nWrote {out} and {csv_path}")
+    print(f"Next: python delete_wiki_images.py {out}   (dry run; add --execute)")
 
 
 def parse_jats_command(output_dir: str = "output_jats"):
@@ -151,6 +190,9 @@ def main():
             parse_command(replace_non_cc_images=replace_non_cc)
         elif command == "parse-jats":
             parse_jats_command()
+        elif command == "list-deletable-images":
+            rest = [a for a in sys.argv[2:] if not a.startswith("-")]
+            list_deletable_images_command(rest[0] if rest else "deletable_images.txt")
         elif command == "import":
             import_command()
         elif command == "import-templates":
@@ -172,7 +214,7 @@ def main():
                 "[parse [--replace-non-cc-images]|parse-jats|import|"
                 "import-templates|import-categories|"
                 "import-images [--overwrite-descriptions]|"
-                "download-images]"
+                "download-images|list-deletable-images [outfile]]"
             )
             sys.exit(1)
     else:

@@ -19,7 +19,7 @@ fi
 echo ""
 echo "Downloading source data files..."
 mkdir -p sources
-BASE_URL="https://raw.githubusercontent.com/arthist-lmu/plafond3d/main/dumps/deckenmalerei.eu/2026_04"
+BASE_URL="https://raw.githubusercontent.com/arthist-lmu/plafond3d/main/dumps/deckenmalerei.eu/2026_12"
 for f in entities.json relations.json resources.json; do
     if [ -f "sources/$f" ]; then
         echo "  sources/$f already exists, skipping"
