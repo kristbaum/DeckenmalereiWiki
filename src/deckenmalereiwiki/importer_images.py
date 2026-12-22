@@ -20,8 +20,12 @@ class EntityImageImportMixin:
     downloads_dir: Path
 
     def _process_entity_images(
-        self, loader: DataLoader, entity: dict, overwrite_existing: bool = False
-    ):
+        self,
+        loader: DataLoader,
+        entity: dict,
+        overwrite_existing: bool = False,
+        cc_only: bool = False,
+    ) -> int:
         """Upload all images associated with *entity*.
 
         Without *overwrite_existing*, the images are uploaded straight from the
@@ -30,12 +34,24 @@ class EntityImageImportMixin:
         is contacted. With *overwrite_existing* ``True``, metadata is rebuilt
         from the loader (which may query a provider API to resolve the source
         link) and the file's ``{{BildMeta}}`` description page is refreshed.
+
+        With *cc_only* ``True``, images whose ``resLicense`` in the current
+        source data is not a Creative Commons license are skipped (matching
+        ``parse --replace-non-cc-images``, which links them via
+        ``{{ExternesBild}}`` instead). Returns the number of skipped images.
         """
+        skipped = 0
         for name_entity_id, resource in loader.get_entity_image_resources(entity["ID"]):
+            if cc_only and not ImageHandler.is_cc_license(
+                resource.get("resLicense", "")
+            ):
+                skipped += 1
+                continue
             if overwrite_existing:
                 self._upload_resource_image(loader, name_entity_id, resource)
             else:
                 self._upload_sidecar_image(name_entity_id)
+        return skipped
 
     def _upload_sidecar_image(self, name_entity_id: str):
         """Upload one already-downloaded image from its metadata sidecar.

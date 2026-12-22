@@ -31,6 +31,24 @@ def title_to_filename(title: str) -> str:
     return safe_title
 
 
+def _escape_link_text(text: str) -> str:
+    """Make *text* safe as a template parameter, list item and link label."""
+    text = " ".join(text.split())
+    for char, entity in (
+        ("{", "&#123;"),
+        ("}", "&#125;"),
+        ("[", "&#91;"),
+        ("]", "&#93;"),
+    ):
+        text = text.replace(char, entity)
+    return text.replace("|", "{{!}}")
+
+
+def _escape_url(url: str) -> str:
+    """Make *url* safe as a template parameter and external-link target."""
+    return url.strip().replace(" ", "%20").replace("|", "%7C")
+
+
 class ArticleGenerator:
     """Generates MediaWiki articles from loaded source data."""
 
@@ -81,24 +99,29 @@ class ArticleGenerator:
             return not ImageHandler.is_cc_license(resource.get("resLicense", ""))
         return False
 
-    def _externes_bild(self, entity_id: str, resource: dict) -> str:
-        """Render an ``{{ExternesBild}}`` call for a resource referenced by link.
+    def _externes_bild(self, resources: list[tuple[str, dict]]) -> str:
+        """Render one ``{{ExternesBild}}`` call listing all *resources*.
 
-        Used both for providers with no downloadable binary (see
+        *resources* are ``(entity_id, resource)`` pairs referenced by link
+        rather than uploaded: providers with no downloadable binary (see
         :data:`~deckenmalereiwiki.image_providers.EXTERNAL_PROVIDERS`) and,
-        with :attr:`replace_non_cc_images`, for non-CC-licensed images that
-        would otherwise be uploaded.
+        with :attr:`replace_non_cc_images`, non-CC-licensed images. The
+        template only draws the box; the link list is written here as
+        ready-made wikitext and passed as ``1=`` (explicitly named, since the
+        URLs contain ``=``), so a section gets one compact list of any length.
         """
-        quelle = self.image_handler.resolved_source_url(
-            entity_id, resource.get("resProvider", ""), resource["ID"]
-        )
-        lines = ["{{ExternesBild"]
-        beschreibung = resource.get("appellation", "")
-        if beschreibung:
-            lines.append(f"| beschreibung = {beschreibung}")
-        if quelle:
-            lines.append(f"| quelle = {quelle}")
-        lines.append("}}")
+        items = []
+        for entity_id, resource in resources:
+            beschreibung = _escape_link_text(resource.get("appellation", ""))
+            quelle = self.image_handler.resolved_source_url(
+                entity_id, resource.get("resProvider", ""), resource["ID"]
+            )
+            if quelle:
+                label = beschreibung or "Bild beim Anbieter ansehen"
+                items.append(f"* [{_escape_url(quelle)} {label}]")
+            elif beschreibung:
+                items.append(f"* {beschreibung}")
+        lines = [f"{{{{ExternesBild|anzahl={len(items)}|1=", *items, "}}"]
         return "\n".join(lines)
 
     # ------------------------------------------------------------------
@@ -189,7 +212,9 @@ class ArticleGenerator:
         )
         if text_lead and text_lead.get("resProvider"):
             if self._use_externes_bild(text_lead):
-                parts_out.append(self._externes_bild(text_lead_entity_id, text_lead))
+                parts_out.append(
+                    self._externes_bild([(text_lead_entity_id, text_lead)])
+                )
             else:
                 lead_file = self._image_filename(text_lead_entity_id, text_lead)
                 parts_out.append(
@@ -239,7 +264,7 @@ class ArticleGenerator:
             # Per-part images: lead_resource first, then IMAGE resources.
             # Uploaded images go into a gallery; source-link-only providers (and,
             # with replace_non_cc_images, non-CC-licensed images) are referenced
-            # via {{ExternesBild}} instead of a File: page.
+            # in one {{ExternesBild}} link list per section instead of a File: page.
             part_lead_entity_id, part_lead = (
                 self.loader.get_lead_resource_via_documents(part["ID"])
             )
@@ -273,8 +298,8 @@ class ArticleGenerator:
                 parts_out.append("</gallery>")
                 parts_out.append("")
 
-            for ext_entity_id, resource in external_resources:
-                parts_out.append(self._externes_bild(ext_entity_id, resource))
+            if external_resources:
+                parts_out.append(self._externes_bild(external_resources))
                 parts_out.append("")
 
             text = replace_citation_refs(

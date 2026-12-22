@@ -1,32 +1,26 @@
-<includeonly><div class="externes-bild" style="border: 1px solid var(--border-color-base, #a2a9b1); background: var(--background-color-neutral-subtle, #f8f9fa); color: var(--color-base, inherit); padding: 0.5em; max-width: 300px;">
-'''Externes Bild'''{{#if:{{{beschreibung|}}}|<br />{{{beschreibung}}}}}{{#if:{{{quelle|}}}|<br />[{{{quelle}}} Bild beim Anbieter ansehen]}}
-</div>[[Kategorie:Artikel mit externem Bild]]</includeonly><noinclude>
+<includeonly><div class="externes-bild mw-collapsible {{#ifexpr:{{{anzahl|1}}} > 3|mw-collapsed}}" style="float:right; clear:right; width:22em; max-width:100%; margin:0 0 1em 1em; padding:0.3em 0.6em; border:1px solid var(--border-color-base,#a2a9b1); background:var(--background-color-neutral-subtle,#f8f9fa); color:var(--color-base,inherit); font-size:88%; line-height:1.4;">'''{{#ifeq:{{{anzahl|1}}}|1|Externes Bild|{{{anzahl}}} externe Bilder}}''' <span style="color:var(--color-subtle,#54595d);">(beim Anbieter)</span>
+<div class="mw-collapsible-content" style="max-height:18em; overflow-y:auto;">
+{{{1|}}}
+</div></div>[[Kategorie:Artikel mit externem Bild]]</includeonly><noinclude>
 == Verwendung ==
 
-Diese Vorlage verweist auf ein Bild, das beim Anbieter liegt und '''nicht''' ins Deckenmalerei-Wiki hochgeladen werden kann (z.B. Bilder des Virtuellen Kupferstichkabinetts von HAUM und HAB). Statt einer eingebundenen Datei wird ein Link zum Original angezeigt.
+Diese Vorlage verweist auf Bilder, die beim Anbieter liegen und '''nicht''' ins Deckenmalerei-Wiki hochgeladen werden (z.B. Bilder des Virtuellen Kupferstichkabinetts von HAUM und HAB oder Bilder ohne CC-Lizenz). Sie zeigt einen kompakten, rechts schwebenden Kasten mit einer Linkliste zu den Originalen. Ab vier Einträgen ist die Liste eingeklappt.
+
+Die Aufrufe werden vom Import-Skript erzeugt, das die Linkliste fertig als Wikitext übergibt; die Vorlage zeichnet nur den Kasten.
 
 Jeder Artikel, der diese Vorlage verwendet, wird automatisch der Kategorie ''Artikel mit externem Bild'' zugeordnet.
 
 === Parameter ===
 
-<pre>
-{{ExternesBild
-| beschreibung =
-| quelle =
-}}
-</pre>
-
-* '''beschreibung''' – Beschreibung des Bildinhalts
-* '''quelle''' – Link zum Bild beim Anbieter
-
-Alle Parameter sind optional.
+* '''1''' – die Linkliste als Aufzählung (<code>* [URL Beschreibung]</code>). Muss als <code>1=</code> übergeben werden, weil die URLs Gleichheitszeichen enthalten.
+* '''anzahl''' – Anzahl der Einträge, für die Überschrift und das Einklappen (Standard: 1)
 
 === Beispiel ===
 
 <pre>
-{{ExternesBild
-| beschreibung = Susanna Maria Sandrart nach Gerard de Lairesse: Aestas
-| quelle = http://kk.haum-bs.de/?id=s-m-v-sandrart-ab3-0015
+{{ExternesBild|anzahl=2|1=
+* [http://kk.haum-bs.de/?id=s-m-v-sandrart-ab3-0015 Susanna Maria Sandrart nach Gerard de Lairesse: Aestas]
+* [http://kk.haum-bs.de/?id=s-m-v-sandrart-ab3-0016 Susanna Maria Sandrart nach Gerard de Lairesse: Hiems]
 }}
 </pre>
 

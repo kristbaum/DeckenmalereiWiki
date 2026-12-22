@@ -95,7 +95,9 @@ class MediaWikiImporter(PageImportMixin, CategoryImportMixin, EntityImageImportM
     # Orchestration
     # ------------------------------------------------------------------
 
-    def import_from_output_folder(self, output_dir: str = "output"):
+    def import_from_output_folder(
+        self, output_dir: str = "output", move_renamed: bool = False
+    ):
         """Import pre-generated ``.wiki`` files from *output_dir*.
 
         Reads every ``.wiki`` file in the folder, derives the page title
@@ -103,7 +105,10 @@ class MediaWikiImporter(PageImportMixin, CategoryImportMixin, EntityImageImportM
         uploads it to MediaWiki.
 
         Args:
-            output_dir: Path to the folder containing ``.wiki`` files.
+            output_dir:   Path to the folder containing ``.wiki`` files.
+            move_renamed: First move wiki pages of renamed articles (matched
+                          by their ``{{Artikel-modern}}`` ID) to their new
+                          titles, so the update keeps the page history.
         """
         folder = Path(output_dir)
         if not folder.is_dir():
@@ -121,6 +126,9 @@ class MediaWikiImporter(PageImportMixin, CategoryImportMixin, EntityImageImportM
             articles[title] = wf.read_text(encoding="utf-8")
 
         self.import_templates()
+
+        if move_renamed:
+            self.move_renamed_articles(articles)
 
         print(f"\n=== Importing {len(articles)} articles from {folder}/ ===")
         self.import_articles(articles)

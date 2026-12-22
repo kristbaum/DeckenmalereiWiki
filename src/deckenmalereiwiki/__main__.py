@@ -75,11 +75,15 @@ def parse_jats_command(output_dir: str = "output_jats"):
     print("\nDone!")
 
 
-def import_command():
-    """Upload pre-generated .wiki files from output/ to MediaWiki."""
+def import_command(move_renamed: bool = False):
+    """Upload pre-generated .wiki files from output/ to MediaWiki.
+
+    With *move_renamed*, wiki pages of articles whose title changed in the
+    source data are first moved to the new title (matched by article ID).
+    """
     importer = MediaWikiImporter()
     if importer.login():
-        importer.import_from_output_folder()
+        importer.import_from_output_folder(move_renamed=move_renamed)
         print("\n✓ Import complete!")
     else:
         print("\n✗ Import failed - could not login")
@@ -117,12 +121,14 @@ def import_categories_command():
     print("\n✓ Category import complete!")
 
 
-def import_images_command(overwrite_existing: bool = False):
+def import_images_command(overwrite_existing: bool = False, cc_only: bool = False):
     """Download and upload images for all articles to MediaWiki.
 
     When *overwrite_existing* is ``True``, images already present on the wiki
     keep their binary but have their ``{{BildMeta}}`` description page rewritten
-    with freshly built metadata.
+    with freshly built metadata. When *cc_only* is ``True``, images without a
+    Creative Commons license are not uploaded (use together with
+    ``parse --replace-non-cc-images``, which links them instead).
     """
     loader = DataLoader()
     loader.load_data()
@@ -136,13 +142,18 @@ def import_images_command(overwrite_existing: bool = False):
     print(f"\n=== Processing images for {len(text_entities)} articles ===")
     if overwrite_existing:
         print("    (overwriting existing description pages)")
+    if cc_only:
+        print("    (only images with a CC license)")
     importer.image_handler.load_existing_filenames()
+    skipped = 0
     for entity in text_entities:
         title = entity.get("appellation", f"Untitled_{entity['ID']}")
         print(f"\nProcessing images for: {title}")
-        importer._process_entity_images(
-            loader, entity, overwrite_existing=overwrite_existing
+        skipped += importer._process_entity_images(
+            loader, entity, overwrite_existing=overwrite_existing, cc_only=cc_only
         )
+    if cc_only:
+        print(f"\nSkipped {skipped} image(s) without a CC license.")
     print("\n✓ Image import complete!")
 
 
@@ -194,7 +205,7 @@ def main():
             rest = [a for a in sys.argv[2:] if not a.startswith("-")]
             list_deletable_images_command(rest[0] if rest else "deletable_images.txt")
         elif command == "import":
-            import_command()
+            import_command(move_renamed="--move-renamed" in sys.argv[2:])
         elif command == "import-templates":
             import_templates_command()
         elif command == "import-categories":
@@ -204,16 +215,18 @@ def main():
                 arg in ("--overwrite", "--overwrite-descriptions")
                 for arg in sys.argv[2:]
             )
-            import_images_command(overwrite_existing=overwrite)
+            import_images_command(
+                overwrite_existing=overwrite, cc_only="--cc-only" in sys.argv[2:]
+            )
         elif command == "download-images":
             download_images_command()
         else:
             print(f"Unknown command: {command}")
             print(
                 "Usage: python -m deckenmalereiwiki "
-                "[parse [--replace-non-cc-images]|parse-jats|import|"
+                "[parse [--replace-non-cc-images]|parse-jats|import [--move-renamed]|"
                 "import-templates|import-categories|"
-                "import-images [--overwrite-descriptions]|"
+                "import-images [--overwrite-descriptions] [--cc-only]|"
                 "download-images|list-deletable-images [outfile]]"
             )
             sys.exit(1)
